@@ -1,0 +1,31 @@
+[Unit]
+Description=WireGuard wg1 control API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=wgctl
+RuntimeDirectory=wgctl
+RuntimeDirectoryMode=0750
+UMask=0007
+Environment=WGCTL_SOCKET_PATH=/run/wgctl/wgctl.sock
+Environment=WGCTL_INTERFACE=wg1
+Environment=WGCTL_SYSTEMD_SERVICE=wg-quick@wg1.service
+ExecStart=/usr/local/sbin/wgctl-daemon
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
