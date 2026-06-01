@@ -3,13 +3,21 @@ const http = require("node:http");
 const socketPath = process.env.WGCTL_SOCKET_PATH || "/run/wgctl/wgctl.sock";
 const interfaceName = process.env.WGCTL_INTERFACE || "wg1";
 
-function callWgctl(method, path) {
+function callWgctl(method, path, body) {
   return new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : JSON.stringify(body);
     const req = http.request(
       {
         socketPath,
         method,
         path,
+        headers:
+          payload === undefined
+            ? undefined
+            : {
+                "Content-Type": "application/json",
+                "Content-Length": Buffer.byteLength(payload),
+              },
       },
       (res) => {
         let data = "";
@@ -28,6 +36,9 @@ function callWgctl(method, path) {
     );
 
     req.on("error", reject);
+    if (payload !== undefined) {
+      req.write(payload);
+    }
     req.end();
   });
 }
@@ -35,5 +46,7 @@ function callWgctl(method, path) {
 module.exports = {
   up: () => callWgctl("POST", `/${interfaceName}/up`),
   down: () => callWgctl("POST", `/${interfaceName}/down`),
+  endpoint: (endpoint) =>
+    callWgctl("POST", `/${interfaceName}/endpoint`, { endpoint }),
   status: () => callWgctl("GET", `/${interfaceName}/status`),
 };

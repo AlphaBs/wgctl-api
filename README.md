@@ -16,6 +16,7 @@ the effective values.
 | `WGCTL_SOCKET_PATH` | `/run/wgctl/wgctl.sock` |
 | `WGCTL_INTERFACE` | `wg1` |
 | `WGCTL_SYSTEMD_SERVICE` | `wg-quick@wg1.service` |
+| `WGCTL_PEER_PUBLIC_KEY` | empty |
 
 The socket directory is derived from `WGCTL_SOCKET_PATH`.
 
@@ -29,10 +30,12 @@ With the default configuration, allowed requests are:
 ```text
 POST /wg1/up
 POST /wg1/down
+POST /wg1/endpoint
 GET  /wg1/status
 ```
 
-Query parameters and request bodies are rejected. All other endpoints are rejected.
+Query parameters are rejected. Request bodies are rejected except for
+`POST /wg1/endpoint`. All other endpoints are rejected.
 
 `POST /wg1/up` runs:
 
@@ -46,14 +49,39 @@ systemctl start wg-quick@wg1.service
 systemctl stop wg-quick@wg1.service
 ```
 
+`POST /wg1/endpoint` accepts:
+
+```json
+{
+  "endpoint": "vpn.example.com:51820"
+}
+```
+
+It requires `WGCTL_PEER_PUBLIC_KEY` and runs:
+
+```text
+wg set wg1 peer $WGCTL_PEER_PUBLIC_KEY endpoint vpn.example.com:51820
+```
+
+The endpoint change is runtime state. If the interface is restarted,
+`wg-quick` will load the endpoint from the WireGuard config file again.
+
 `GET /wg1/status` runs:
 
 ```text
 systemctl is-active wg-quick@wg1.service
 ```
 
-No shell is used. The command arguments are built from startup configuration,
-not from request input.
+If `WGCTL_PEER_PUBLIC_KEY` is configured, it also reads the current runtime
+endpoint with:
+
+```text
+wg show wg1 endpoints
+```
+
+No shell is used. The systemd command arguments are built from startup
+configuration. The endpoint command uses the configured interface and peer
+public key plus the validated `host:port` endpoint from the request body.
 
 ## State
 
@@ -74,6 +102,7 @@ Example status response:
 ```json
 {
   "activeState": "active",
+  "endpoint": "vpn.example.com:51820",
   "interface": "wg1",
   "lastOperation": {
     "action": "up",
@@ -134,6 +163,7 @@ The included unit sets the default environment explicitly:
 Environment=WGCTL_SOCKET_PATH=/run/wgctl/wgctl.sock
 Environment=WGCTL_INTERFACE=wg1
 Environment=WGCTL_SYSTEMD_SERVICE=wg-quick@wg1.service
+Environment=WGCTL_PEER_PUBLIC_KEY=
 ```
 
 Mount only `/run/wgctl` into the Node container. Do not use privileged mode and
